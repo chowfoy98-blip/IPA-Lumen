@@ -6,7 +6,7 @@ final class API {
 
     /// 部署后改成 https://your-domain.com
     /// 当前指向开发机的局域网地址，真机调试时手机需与电脑在同一 WiFi
-    var baseURL = URL(string: "http://192.168.100.56:8787")!
+    var baseURL = URL(string: "https://lumendate.online/lc")!
 
     private let session: URLSession
     private let decoder: JSONDecoder
