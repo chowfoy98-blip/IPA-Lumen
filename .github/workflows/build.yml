@@ -1,0 +1,191 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'server/**'
+      - '**/*.md'
+  workflow_dispatch:
+    inputs:
+      unsigned:
+        description: "只出未签名包（没有开发者账号选 true，用 Sideloadly/AltStore 侧载）"
+        required: true
+        default: true
+        type: boolean
+      export_method:
+        description: "导出方式（仅签名包生效）"
+        required: false
+        default: "ad-hoc"
+        type: choice
+        options: [ad-hoc, development, app-store]
+
+jobs:
+  build:
+    name: 构建 IPA
+    runs-on: macos-latest
+    timeout-minutes: 50
+
+    env:
+      SCHEME: lumenCipher
+      PROJECT: lumenCipher.xcodeproj
+      EXPORT_METHOD: ${{ github.event.inputs.export_method || 'ad-hoc' }}
+      CERT_B64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+      PP_B64: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 选择最新可用 Xcode
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+          echo "用到的 Xcode: $(xcode-select -p)"
+
+      - name: 安装 XcodeGen
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen || true
+          fi
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            echo "brew 未装上，改用官方二进制"
+            curl -fsSL -o /tmp/xcodegen.zip \
+              https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+            unzip -q -o /tmp/xcodegen.zip -d /tmp/xcodegen-dist
+            sudo cp /tmp/xcodegen-dist/xcodegen/bin/xcodegen /usr/local/bin/xcodegen
+          fi
+          xcodegen --version
+
+      - name: 生成工程
+        run: xcodegen generate --spec project.yml
+
+      - name: 判断签名方式
+        id: mode
+        run: |
+          set -euo pipefail
+          WANT_UNSIGNED="${{ github.event.inputs.unsigned }}"
+          if [ "$WANT_UNSIGNED" = "true" ] || [ -z "$CERT_B64" ] || [ -z "$PP_B64" ]; then
+            echo "mode=unsigned" >> "$GITHUB_OUTPUT"
+            echo "本次构建：未签名包"
+          else
+            echo "mode=signed" >> "$GITHUB_OUTPUT"
+            echo "本次构建：签名包（$EXPORT_METHOD）"
+          fi
+
+      # ---------- 签名分支 ----------
+      - name: 导入签名证书
+        if: steps.mode.outputs.mode == 'signed'
+        env:
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          CERT_PATH=$RUNNER_TEMP/build_certificate.p12
+          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
+
+          echo -n "$CERT_B64" | base64 --decode -o "$CERT_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+
+      - name: 安装描述文件
+        if: steps.mode.outputs.mode == 'signed'
+        run: |
+          set -euo pipefail
+          PP_PATH=$RUNNER_TEMP/build_pp.mobileprovision
+          PP_DIR=~/Library/MobileDevice/Provisioning\ Profiles
+          mkdir -p "$PP_DIR"
+
+          echo -n "$PP_B64" | base64 --decode -o "$PP_PATH"
+
+          PP_UUID=$(security cms -D -i "$PP_PATH" | plutil -extract UUID raw -)
+          cp "$PP_PATH" "$PP_DIR/$PP_UUID.mobileprovision"
+          echo "描述文件 UUID: $PP_UUID"
+
+      - name: 归档并导出签名 IPA
+        if: steps.mode.outputs.mode == 'signed'
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/lumenCipher.xcarchive" \
+            -allowProvisioningUpdates \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGNING_REQUIRED=YES \
+            ENABLE_BITCODE=NO
+
+          mkdir -p "$RUNNER_TEMP/export"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>${EXPORT_METHOD}</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>stripSwiftSymbols</key><true/>
+            <key>compileBitcode</key><false/>
+            <key>destination</key><string>export</string>
+          </dict>
+          </plist>
+          EOF
+
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/lumenCipher.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates
+
+      # ---------- 未签名分支 ----------
+      - name: 编译未签名 .app
+        if: steps.mode.outputs.mode == 'unsigned'
+        run: |
+          set -euo pipefail
+          xcodebuild build \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ENABLE_BITCODE=NO
+
+      - name: 打成未签名 IPA
+        if: steps.mode.outputs.mode == 'unsigned'
+        run: |
+          set -euo pipefail
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos" -maxdepth 1 -name "*.app" | head -1)
+          echo "产物: $APP"
+          test -n "$APP" || { echo "::error::没有产出 .app"; exit 1; }
+
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" "$RUNNER_TEMP/export"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry "$RUNNER_TEMP/export/lumenCipher.ipa" Payload
+          ls -lh "$RUNNER_TEMP/export"
+
+      - name: 上传 IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumenCipher-ipa
+          path: ${{ runner.temp }}/export/*.ipa
+          if-no-files-found: error
+          retention-days: 30

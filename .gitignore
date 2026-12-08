@@ -1,0 +1,17 @@
+build/
+DerivedData/
+*.xcarchive
+*.ipa
+*.dSYM
+xcuserdata/
+.DS_Store
+ExportOptions.plist
+
+# 后台服务
+server/node_modules/
+server/yuehui.db
+server/yuehui.db-wal
+server/yuehui.db-shm
+server/data.json
+server/data.json.bak
+server/*.log

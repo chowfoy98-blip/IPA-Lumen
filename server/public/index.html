@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>约会令牌 · 后台</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #0b0810; color: #e8e4ee; min-height: 100vh;
+    background-image: radial-gradient(circle at 80% 0%, rgba(230,60,110,.14), transparent 55%);
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 20px; font-weight: 600; letter-spacing: 2px; }
+  h1 span { color: #f2547d; }
+  .sub { color: #6d6580; font-size: 12px; margin-top: 6px; letter-spacing: 1px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 26px; }
+  .card {
+    background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.09);
+    border-radius: 14px; padding: 20px; margin-bottom: 18px;
+  }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  input, textarea, select {
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 9px; padding: 10px 12px; color: #e8e4ee; font-size: 14px;
+    font-family: inherit; outline: none; transition: border-color .15s;
+  }
+  input:focus, textarea:focus { border-color: #f2547d; }
+  textarea { width: 100%; min-height: 90px; resize: vertical; line-height: 1.65; }
+  button {
+    background: linear-gradient(90deg, #f2547d, #d92a5c); color: #fff; border: none;
+    border-radius: 9px; padding: 10px 18px; font-size: 14px; cursor: pointer;
+    font-family: inherit; font-weight: 500; transition: opacity .15s, transform .1s;
+  }
+  button:hover { opacity: .88; }
+  button:active { transform: scale(.98); }
+  button.ghost { background: transparent; border: 1px solid rgba(255,255,255,.16); color: #b9b2c7; }
+  button.danger { background: transparent; border: 1px solid rgba(240,80,80,.4); color: #f06a6a; }
+  button.sm { padding: 7px 12px; font-size: 12.5px; border-radius: 7px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th {
+    text-align: left; padding: 11px 10px; color: #6d6580; font-weight: 500;
+    font-size: 11.5px; letter-spacing: 1.2px; border-bottom: 1px solid rgba(255,255,255,.09);
+  }
+  td { padding: 13px 10px; border-bottom: 1px solid rgba(255,255,255,.05); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  .code { font-family: ui-monospace, Menlo, monospace; font-size: 14px; letter-spacing: 1px; color: #fff; }
+  .badge {
+    display: inline-block; padding: 3px 9px; border-radius: 20px;
+    font-size: 11.5px; letter-spacing: .5px; white-space: nowrap;
+  }
+  .b-idle { background: rgba(255,255,255,.07); color: #8f88a0; }
+  .b-pending { background: rgba(250,190,60,.15); color: #fabe3c; }
+  .b-confirmed { background: rgba(70,210,130,.15); color: #46d282; }
+  .b-rejected { background: rgba(240,90,90,.15); color: #f06a6a; }
+  .b-disabled { background: rgba(255,255,255,.05); color: #5d566d; }
+  .muted { color: #6d6580; font-size: 12.5px; }
+  .vip-select { min-width: 112px; padding: 7px 8px; border-radius: 7px; font-size: 12px; }
+  .empty { text-align: center; padding: 44px 0; color: #5d566d; font-size: 13.5px; }
+  .login-box { max-width: 360px; margin: 14vh auto 0; }
+  .login-box input { width: 100%; margin-bottom: 12px; }
+  .login-box button { width: 100%; }
+  .hidden { display: none !important; }
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: block; font-size: 11.5px; letter-spacing: 1.4px;
+    color: #6d6580; margin-bottom: 7px;
+  }
+  .step-card {
+    border: 1px solid rgba(255,255,255,.09); border-radius: 11px;
+    padding: 16px; margin-bottom: 12px; background: rgba(255,255,255,.02);
+  }
+  .step-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px; font-size: 12.5px; color: #f2547d; letter-spacing: 1.5px;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 720px) {
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+    table { font-size: 12px; }
+    th, td { padding: 9px 6px; }
+  }
+  .toast {
+    position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+    background: #f2547d; color: #fff; padding: 11px 22px; border-radius: 10px;
+    font-size: 13.5px; opacity: 0; pointer-events: none; transition: opacity .25s, bottom .25s;
+    z-index: 99;
+  }
+  .toast.show { opacity: 1; bottom: 38px; }
+  .toast.err { background: #d94545; }
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,.72); backdrop-filter: blur(4px);
+    display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px;
+    overflow-y: auto; z-index: 50;
+  }
+  .modal {
+    background: #14101c; border: 1px solid rgba(255,255,255,.1); border-radius: 16px;
+    padding: 24px; width: 100%; max-width: 760px;
+  }
+  .modal-head {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;
+  }
+  .modal-head h2 { font-size: 16px; font-weight: 600; }
+  .flexend { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+  .modal { max-height: 88vh; overflow-y: auto; }
+  .modal-foot {
+    position: sticky; bottom: 0; z-index: 2;
+    display: flex; justify-content: flex-end; gap: 10px;
+    margin-top: 16px; padding: 14px 0 4px;
+    background: linear-gradient(180deg, rgba(20,16,28,0), #14101c 30%);
+  }
+  .modal-foot button { flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<!-- 登录 -->
+<div id="loginView" class="wrap hidden">
+  <div class="login-box card">
+    <h1>约会令牌 <span>后台</span></h1>
+    <p class="sub" style="margin-bottom:22px">策划服务专用控制台</p>
+    <input id="pwd" type="password" placeholder="管理密码" autocomplete="current-password">
+    <button onclick="login()">登录</button>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div id="mainView" class="wrap hidden">
+  <div class="topbar">
+    <div>
+      <h1>约会令牌 <span>后台</span></h1>
+      <p class="sub">策划服务专用控制台</p>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="ghost sm" onclick="openProducts()">商品橱窗</button>
+      <button class="ghost sm" onclick="openPwdModal()">修改密码</button>
+      <button class="ghost sm" onclick="logout()">退出登录</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="font-size:12.5px;color:#6d6580;letter-spacing:1px;margin-bottom:14px">
+      激活码为 6 位纯数字，由后台生成后发给用户；用户激活并提交申请后，在此点「确认行程」即可放行
+    </div>
+    <div class="row">
+      <input id="newNote" placeholder="备注（如：客户张先生）" style="flex:1;min-width:160px">
+      <input id="newCount" type="number" min="1" max="50" value="1" style="width:110px" title="生成数量">
+      <button onclick="createCodes()">+ 批量生成</button>
+      <span class="muted">一次最多 50 个</span>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <input id="newCode" placeholder="自定义激活码（可选，仅单个）" style="flex:1;min-width:200px">
+      <button class="ghost" onclick="createCode()">生成指定激活码</button>
+    </div>
+    <div id="batchResult" class="hidden" style="margin-top:16px;border-top:1px solid rgba(255,255,255,.08);padding-top:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <span style="font-size:12px;letter-spacing:1px;color:#6d6580">本次生成的激活码</span>
+        <button class="ghost sm" onclick="copyBatch()">复制全部</button>
+      </div>
+      <div id="batchList" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+    </div>
+  </div>
+
+  <div class="card" style="padding:0;overflow:hidden">
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.07)">
+      <input id="searchBox" placeholder="搜索激活码 / 备注" style="flex:1;min-width:180px" oninput="onSearch()">
+      <select id="stateFilter" onchange="onSearch()" style="width:140px">
+        <option value="all">全部状态</option>
+        <option value="idle">未申请</option>
+        <option value="pending">待确认</option>
+        <option value="confirmed">已确认</option>
+        <option value="rejected">已驳回</option>
+        <option value="activated">已激活</option>
+        <option value="disabled">已停用</option>
+      </select>
+      <button class="ghost sm" onclick="refresh()">刷新</button>
+      <span id="statsLine" class="muted"></span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th style="padding-left:20px">激活码</th>
+          <th>激活</th>
+          <th>状态</th>
+          <th>服务 / 预选</th>
+          <th>VIP 等级</th>
+          <th>激活时间</th>
+          <th>申请时间</th>
+          <th>行程</th>
+          <th>备注</th>
+          <th style="text-align:right;padding-right:20px">操作</th>
+        </tr>
+      </thead>
+      <tbody id="listBody"></tbody>
+    </table>
+    <div id="emptyTip" class="empty hidden">还没有激活码，先在上方生成一个</div>
+    <div id="pager" class="hidden" style="display:flex;justify-content:center;align-items:center;gap:10px;padding:16px;border-top:1px solid rgba(255,255,255,.07)">
+      <button class="ghost sm" onclick="gotoPage(-1)">上一页</button>
+      <span id="pageInfo" class="muted"></span>
+      <button class="ghost sm" onclick="gotoPage(1)">下一页</button>
+    </div>
+  </div>
+</div>
+
+<!-- 行程编辑弹窗 -->
+<div id="editModal" class="modal-bg hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>编辑行程 · <span id="editCode" class="code" style="color:#f2547d"></span></h2>
+      <button class="ghost sm" onclick="closeEdit()">关闭</button>
+    </div>
+
+    <div class="grid2">
+      <div class="field">
+        <label>行程标题</label>
+        <input id="schTitle" style="width:100%" placeholder="你们的专属行程">
+      </div>
+      <div class="field">
+        <label>副标题（英文小字）</label>
+        <input id="schSubtitle" style="width:100%" placeholder="CURATED FOR YOU">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>行程开始时间（App 倒计时目标；留空则按第一项的时间自动推算）</label>
+      <input id="schStartAt" type="datetime-local" style="width:100%">
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 14px">
+      <label style="font-size:11.5px;letter-spacing:1.4px;color:#6d6580">行程分页（App 中每项独立一页）</label>
+      <button class="ghost sm" onclick="addStep()">+ 添加一项</button>
+    </div>
+
+    <div id="stepsBox"></div>
+
+    <div class="flexend">
+      <button class="ghost" onclick="closeEdit()">取消</button>
+      <button onclick="saveSchedule()">保存行程</button>
+    </div>
+  </div>
+</div>
+
+<!-- 预选行程弹窗 -->
+<div id="previewModal" class="modal-bg hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>预选行程 · <span id="pvCode" class="code" style="color:#f2547d"></span></h2>
+      <button class="ghost sm" onclick="closePreview()">关闭</button>
+    </div>
+
+    <div id="pvStatus" class="muted" style="margin-bottom:14px;line-height:1.8"></div>
+
+    <div class="grid2">
+      <div class="field">
+        <label>标题</label>
+        <input id="pvTitle" style="width:100%" placeholder="Your Curated Evening">
+      </div>
+      <div class="field">
+        <label>副标题</label>
+        <input id="pvSubtitle" style="width:100%" placeholder="PREVIEW">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>正文（App 中单页展示）</label>
+      <textarea id="pvBody" placeholder="这一版行程的整体说明..."></textarea>
+    </div>
+
+    <div class="field">
+      <label>图片 URL（可选）</label>
+      <input id="pvImage" style="width:100%" placeholder="https://...">
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 14px">
+      <label style="font-size:11.5px;letter-spacing:1.4px;color:#6d6580">套餐报价</label>
+      <button class="ghost sm" onclick="addPkg()">+ 添加套餐</button>
+    </div>
+
+    <div id="pkgBox"></div>
+
+    <div class="modal-foot">
+      <button class="ghost" onclick="closePreview()">取消</button>
+      <button class="ghost" onclick="savePreview(false)">仅上传（待确认）</button>
+      <button onclick="savePreview(true)">上传并确认</button>
+    </div>
+  </div>
+</div>
+<!-- 客户详情弹窗 -->
+<div id="detailModal" class="modal-bg hidden">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-head">
+      <h2>客户详情 · <span id="dtCode" class="code" style="color:#f2547d"></span></h2>
+      <button class="ghost sm" onclick="closeDetail()">关闭</button>
+    </div>
+    <div id="dtBody" style="font-size:13px;line-height:1.9"></div>
+    <div class="modal-foot">
+      <button class="ghost" onclick="closeDetail()">关闭</button>
+    </div>
+  </div>
+</div>
+<!-- 商品橱窗弹窗 -->
+<div id="productsModal" class="modal-bg hidden">
+  <div class="modal" style="max-width:820px">
+    <div class="modal-head">
+      <h2>商品橱窗</h2>
+      <button class="ghost sm" onclick="closeProducts()">关闭</button>
+    </div>
+
+    <div class="muted" style="margin-bottom:14px;line-height:1.7">
+      App 内「私密选购」展示的商品。取消勾选「上架」后用户看不到该商品。
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <label style="font-size:11.5px;letter-spacing:1.4px;color:#6d6580">商品列表</label>
+      <button class="ghost sm" onclick="addProduct()">+ 添加商品</button>
+    </div>
+
+    <div id="prodBox"></div>
+
+    <div class="modal-foot">
+      <button class="ghost" onclick="closeProducts()">取消</button>
+      <button onclick="saveProducts()">保存商品</button>
+    </div>
+  </div>
+</div>
+<!-- 修改密码弹窗 -->
+<div id="pwdModal" class="modal-bg hidden">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-head">
+      <h2>修改管理密码</h2>
+      <button class="ghost sm" onclick="closePwdModal()">关闭</button>
+    </div>
+
+    <div class="field">
+      <label>原密码</label>
+      <input id="oldPwd" type="password" style="width:100%" autocomplete="current-password">
+    </div>
+    <div class="field">
+      <label>新密码（至少 6 位）</label>
+      <input id="newPwd" type="password" style="width:100%" autocomplete="new-password">
+    </div>
+    <div class="field">
+      <label>再次输入新密码</label>
+      <input id="newPwd2" type="password" style="width:100%" autocomplete="new-password"
+             onkeydown="if(event.key==='Enter')submitPwd()">
+    </div>
+
+    <div class="muted" style="font-size:12px;margin:6px 0 14px">
+      修改后所有已登录的设备会被强制退出，需用新密码重新登录。
+    </div>
+
+    <div class="flexend">
+      <button class="ghost" onclick="closePwdModal()">取消</button>
+      <button onclick="submitPwd()">确认修改</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+let editingCode = null;
+
+function toast(msg, isErr) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isErr ? ' err' : '');
+  clearTimeout(t._tid);
+  t._tid = setTimeout(() => { t.className = 'toast'; }, 2200);
+}
+
+async function api(url, opts) {
+  opts = opts || {};
+  opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+  const res = await fetch(url, opts);
+  if (res.status === 401) { showLogin(); throw new Error('未登录'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || ('请求失败 ' + res.status));
+  return data;
+}
+
+function showLogin() {
+  document.getElementById('loginView').classList.remove('hidden');
+  document.getElementById('mainView').classList.add('hidden');
+}
+
+function showMain() {
+  document.getElementById('loginView').classList.add('hidden');
+  document.getElementById('mainView').classList.remove('hidden');
+  loadList();
+}
+
+async function login() {
+  const pwd = document.getElementById('pwd').value;
+  try {
+    await api('/admin/login', { method: 'POST', body: JSON.stringify({ password: pwd }) });
+    document.getElementById('pwd').value = '';
+    showMain();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function logout() {
+  await fetch('/admin/logout', { method: 'POST' });
+  showLogin();
+}
+
+/* ---------------- 修改密码 ---------------- */
+function openPwdModal() {
+  document.getElementById('oldPwd').value = '';
+  document.getElementById('newPwd').value = '';
+  document.getElementById('newPwd2').value = '';
+  document.getElementById('pwdModal').classList.remove('hidden');
+  setTimeout(() => document.getElementById('oldPwd').focus(), 60);
+}
+
+function closePwdModal() {
+  document.getElementById('pwdModal').classList.add('hidden');
+}
+
+async function submitPwd() {
+  const oldPwd = document.getElementById('oldPwd').value;
+  const newPwd = document.getElementById('newPwd').value.trim();
+  const newPwd2 = document.getElementById('newPwd2').value.trim();
+
+  if (!oldPwd) return toast('请输入原密码', true);
+  if (newPwd.length < 6) return toast('新密码至少 6 位', true);
+  if (newPwd !== newPwd2) return toast('两次输入的新密码不一致', true);
+
+  try {
+    await api('/admin/api/password', {
+      method: 'POST',
+      body: JSON.stringify({ oldPassword: oldPwd, newPassword: newPwd })
+    });
+    closePwdModal();
+    toast('密码已修改，请重新登录');
+    setTimeout(showLogin, 600);
+  } catch (e) { toast(e.message, true); }
+}
+
+function stateBadge(item) {
+  if (item.disabled) return '<span class="badge b-disabled">已停用</span>';
+  const map = {
+    idle: ['b-idle', '未申请'],
+    pending: ['b-pending', '待确认'],
+    confirmed: ['b-confirmed', '已确认'],
+    rejected: ['b-rejected', '已驳回']
+  };
+  const [cls, text] = map[item.state] || map.idle;
+  return `<span class="badge ${cls}">${text}</span>`;
+}
+
+function fmtDate(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString();
+}
+
+async function setVip(select) {
+  const code = select.dataset.code;
+  const tier = select.value;
+  if (!confirm(`将 ${code} 的会员等级调整为 ${tier}？${tier === 'Titanium' ? '\\nTitanium 为永久等级。' : tier === 'Member' ? '\\n将取消当前 VIP。' : '\\n该等级有效期为 365 天。'}`)) {
+    loadList();
+    return;
+  }
+  try {
+    const data = await api('/admin/api/vip', { method: 'POST', body: JSON.stringify({ code, tier }) });
+    toast(data.message || 'VIP 已更新');
+    loadList();
+  } catch (e) { toast(e.message, true); loadList(); }
+}
+
+function fmt(iso) {
+  if (!iso) return '<span class="muted">—</span>';
+  const d = new Date(iso);
+  const p = n => String(n).padStart(2, '0');
+  return `<span class="muted">${d.getMonth() + 1}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}</span>`;
+}
+
+let pageState = { page: 1, size: 20, pages: 1, total: 0 };
+let searchTimer = null;
+
+function onSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { pageState.page = 1; loadList(); }, 260);
+}
+
+function refresh() { loadList(); }
+
+function gotoPage(delta) {
+  const next = pageState.page + delta;
+  if (next < 1 || next > pageState.pages) return;
+  pageState.page = next;
+  loadList();
+}
+
+async function loadList() {
+  try {
+    const q = encodeURIComponent(document.getElementById('searchBox').value.trim());
+    const st = encodeURIComponent(document.getElementById('stateFilter').value);
+    const data = await api(`/admin/api/list?q=${q}&state=${st}&page=${pageState.page}&size=${pageState.size}`);
+    const body = document.getElementById('listBody');
+    const empty = document.getElementById('emptyTip');
+    const pager = document.getElementById('pager');
+
+    pageState.pages = data.pages || 1;
+    pageState.total = data.total || 0;
+    if (pageState.page > pageState.pages) { pageState.page = pageState.pages; return loadList(); }
+
+    const s = data.stats || {};
+    document.getElementById('statsLine').textContent =
+      `共 ${s.total || 0} 个 · 已激活 ${s.activated || 0} · 待确认 ${s.pending || 0} · 已确认 ${s.confirmed || 0} · 停用 ${s.disabled || 0}`;
+
+    document.getElementById('pageInfo').textContent =
+      `第 ${pageState.page} / ${pageState.pages} 页 · ${pageState.total} 条`;
+
+    if (!data.list.length) {
+      body.innerHTML = '';
+      empty.classList.remove('hidden');
+      empty.textContent = (q || st !== 'all') ? '没有匹配的激活码' : '还没有激活码，先在上方生成一个';
+      pager.classList.add('hidden');
+      return;
+    }
+    empty.classList.add('hidden');
+    pager.classList.remove('hidden');
+    body.innerHTML = data.list.map(item => `
+      <tr>
+        <td style="padding-left:20px"><span class="code">${item.code}</span></td>
+        <td>${item.activateCount > 0
+          ? `<span class="badge b-confirmed">已激活${item.activateCount > 1 ? ' ×' + item.activateCount : ''}</span>`
+          : '<span class="badge b-idle">未激活</span>'}</td>
+        <td>${stateBadge(item)}</td>
+        <td>
+          <span class="muted">${item.serviceType === 'vip' ? '贵宾' : item.serviceType === 'concierge' ? '礼宾' : '未选择'}</span>
+          ${item.previewVersion ? `<div class="muted">预选 v${item.previewVersion}${item.previewConfirmed ? ' ✓' : ' 待确认'}</div>` : ''}
+          ${item.selectedPackage ? `<div class="muted">套餐 ${escapeHtml(item.selectedPackage)}</div>` : ''}
+        </td>
+        <td>
+          <select class="vip-select" data-code="${item.code}" onchange="setVip(this)" title="手动调整 VIP 等级">
+            ${['Member','Silver','Gold','Platinum','Diamond','Titanium'].map(t => `<option value="${t}" ${item.vip?.tier === t ? 'selected' : ''}>${t}</option>`).join('')}
+          </select>
+          ${item.vip?.expiresAt ? `<div class="muted">至 ${fmtDate(item.vip.expiresAt)}</div>` : item.vip?.tier === 'Titanium' ? '<div class="muted">永久</div>' : ''}
+        </td>
+        <td>${fmt(item.activatedAt)}</td>
+        <td>${fmt(item.appliedAt)}</td>
+        <td><span class="muted">${item.stepCount} 项</span></td>
+        <td><span class="muted">${escapeHtml(item.note) || '—'}</span></td>
+        <td style="text-align:right;padding-right:20px;white-space:nowrap">
+          ${item.previewVersion > 0 && !item.previewConfirmed
+            ? `<button class="sm" onclick="confirmPreviewFor('${item.code}')">确认预选</button> `
+            : ''}
+          ${item.previewConfirmed && item.state !== 'confirmed'
+            ? `<button class="sm" onclick="confirmPackageFor('${item.code}')">确认行程</button> `
+            : ''}
+          <button class="ghost sm" onclick="openDetail('${item.code}')">详情</button>
+          <button class="ghost sm" onclick="openPreview('${item.code}')">预选行程</button>
+          <button class="ghost sm" onclick="openEdit('${item.code}')">编辑行程</button>
+          <button class="ghost sm" onclick="toggleCode('${item.code}')">${item.disabled ? '启用' : '停用'}</button>
+          <button class="danger sm" onclick="delCode('${item.code}')">删除</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) { toast(e.message, true); }
+}
+
+/** 复制激活码（直接发给用户） */
+function copyCode(code) {
+  navigator.clipboard.writeText(code)
+    .then(() => toast('已复制：' + code))
+    .catch(() => toast('复制失败', true));
+}
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+async function createCode() {
+  const code = document.getElementById('newCode').value.trim();
+  const note = document.getElementById('newNote').value.trim();
+  try {
+    const data = await api('/admin/api/code', {
+      method: 'POST',
+      body: JSON.stringify({ code, note })
+    });
+    document.getElementById('newCode').value = '';
+    batchCodes = [{ code: data.code }];
+    renderBatch();
+    toast('已生成：' + data.code);
+    copyCode(data.code);
+    loadList();
+  } catch (e) { toast(e.message, true); }
+}
+
+let batchCodes = [];
+
+async function createCodes() {
+  const count = Math.max(1, Math.min(50, parseInt(document.getElementById('newCount').value, 10) || 1));
+  const note = document.getElementById('newNote').value.trim();
+  try {
+    const data = await api('/admin/api/codes', {
+      method: 'POST',
+      body: JSON.stringify({ count, note })
+    });
+    batchCodes = data.items || data.codes || [];
+    document.getElementById('newNote').value = '';
+    renderBatch();
+    toast('已生成 ' + batchCodes.length + ' 个激活码');
+    loadList();
+  } catch (e) { toast(e.message, true); }
+}
+
+function renderBatch() {
+  const box = document.getElementById('batchResult');
+  const list = document.getElementById('batchList');
+  if (!batchCodes.length) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  list.innerHTML = batchCodes.map(it => {
+    const code = typeof it === 'string' ? it : it.code;
+    return `<span class="code" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:7px 12px;line-height:1.7">${code}</span>`;
+  }).join('');
+}
+
+function copyBatch() {
+  if (!batchCodes.length) return;
+  const text = batchCodes.map(it => typeof it === 'string' ? it : it.code).join('\n');
+  navigator.clipboard.writeText(text)
+    .then(() => toast('已复制 ' + batchCodes.length + ' 个激活码'))
+    .catch(() => toast('复制失败，请手动选择', true));
+}
+
+/** 列表直接确认预选版本 */
+async function confirmPreviewFor(code) {
+  if (!confirm(`确认 ${code} 的预选行程？\n确认后用户才能点击「查看」。`)) return;
+  try {
+    const r = await api('/admin/api/preview/confirm', { method: 'POST', body: JSON.stringify({ code }) });
+    toast(r.message || '已确认');
+    loadList();
+  } catch (e) { toast(e.message, true); }
+}
+
+/** 列表直接确认套餐并放行行程 */
+async function confirmPackageFor(code) {
+  if (!confirm(`确认 ${code} 的套餐并放行行程？\n确认后 App 进入行程页。`)) return;
+  try {
+    const r = await api('/admin/api/package/confirm', { method: 'POST', body: JSON.stringify({ code }) });
+    toast(r.message || '已确认');
+    loadList();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function confirmTrip(code) {
+  if (!confirm(`确认激活码 ${code} 的行程申请？\n确认后 App 端会立刻进入行程页。`)) return;
+  try {
+    await api('/admin/api/confirm', { method: 'POST', body: JSON.stringify({ code }) });
+    toast('已确认，App 端将展示行程');
+    loadList();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function toggleCode(code) {
+  try {
+    await api('/admin/api/toggle', { method: 'POST', body: JSON.stringify({ code }) });
+    loadList();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function delCode(code) {
+  if (!confirm(`删除激活码 ${code}？此操作不可恢复。`)) return;
+  try {
+    await api('/admin/api/code/' + encodeURIComponent(code), { method: 'DELETE' });
+    toast('已删除');
+    loadList();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ---------- 客户详情 ----------
+
+function dtRow(label, valueHtml) {
+  return `<div style="display:flex;gap:10px;padding:3px 0">
+    <span style="color:#6d6580;min-width:96px;flex-shrink:0">${label}</span>
+    <span style="color:#e8e4ee;flex:1">${valueHtml}</span>
+  </div>`;
+}
+
+function dtSection(title) {
+  return `<div style="margin:14px 0 6px;font-size:11.5px;letter-spacing:1.2px;color:#f2547d">${title}</div>`;
+}
+
+async function openDetail(code) {
+  document.getElementById('dtCode').textContent = code;
+  const body = document.getElementById('dtBody');
+  body.innerHTML = '<span class="muted">加载中…</span>';
+  document.getElementById('detailModal').classList.remove('hidden');
+
+  try {
+    const d = await api('/admin/api/detail/' + encodeURIComponent(code));
+    let html = '';
+
+    html += dtSection('基本');
+    html += dtRow('激活码', `<span class="code">${d.code}</span>`);
+    html += dtRow('备注', escapeHtml(d.note) || '—');
+    html += dtRow('状态', stateBadge({ state: d.state, disabled: d.disabled }));
+    html += dtRow('当前阶段', `<span class="code">${d.phase}</span>`);
+    html += dtRow('激活次数', d.activateCount);
+    html += dtRow('首次激活', d.activatedAt ? fmtDate(d.activatedAt) : '—');
+
+    html += dtSection('服务与会员');
+    html += dtRow('服务', d.serviceType === 'vip' ? '贵宾服务' : d.serviceType === 'concierge' ? '礼宾服务' : '未选择');
+    html += dtRow('会员等级', `${d.vip?.tier || 'Member'}${d.vip?.expiresAt ? '（至 ' + fmtDate(d.vip.expiresAt) + '）' : d.vip?.tier === 'Titanium' ? '（永久）' : ''}`);
+    if (d.vipRequest) {
+      html += dtRow('会员申请', `${d.vipRequest.tier} · ${d.vipRequest.status === 'pending' ? '待审批' : d.vipRequest.status === 'approved' ? '已通过' : '已驳回'}`);
+    }
+
+    html += dtSection('行程预选');
+    if (d.preview) {
+      html += dtRow('版本', `v${d.preview.version} · ${d.preview.confirmed ? '<span style="color:#46d282">已确认</span>' : '<span style="color:#fabe3c">未确认</span>'}`);
+      html += dtRow('用户已查看', `v${d.preview.viewedVersion || 0}`);
+      html += dtRow('最后刷新', d.preview.refreshedAt ? fmtDate(d.preview.refreshedAt) : '—');
+      html += dtRow('标题', escapeHtml(d.preview.title) || '—');
+      if (d.preview.packages?.length) {
+        html += dtRow('套餐', d.preview.packages.map(p =>
+          `<div>${escapeHtml(p.name)} · ${escapeHtml(p.price)}${p.id === d.selectedPackage ? ' <span style="color:#46d282">← 客户已选</span>' : ''}</div>`
+        ).join(''));
+      }
+    } else {
+      html += dtRow('预选', '还没有上传');
+    }
+    html += dtRow('客户所选套餐', d.selectedPackageName
+      ? `<span style="color:#8ee6a8">${escapeHtml(d.selectedPackageName)} · ${escapeHtml(d.selectedPackagePrice || '')}</span>`
+      : '<span class="muted">未选择</span>');
+
+    html += dtSection('私密选购');
+    if (d.privateOrder?.items?.length) {
+      html += dtRow('商品', d.privateOrder.items.map(i =>
+        `<div>${escapeHtml(i.name)} · ${escapeHtml(i.price)}</div>`
+      ).join(''));
+      html += dtRow('提交时间', d.privateOrder.submittedAt ? fmtDate(d.privateOrder.submittedAt) : '—');
+    } else {
+      html += dtRow('商品', '<span class="muted">尚未选购</span>');
+    }
+
+    html += dtSection('行程');
+    html += dtRow('标题', escapeHtml(d.schedule?.title) || '—');
+    html += dtRow('开始时间', d.schedule?.startAt ? fmtDate(d.schedule.startAt) : '按首项时间推算');
+    html += dtRow('分页数', d.schedule ? d.schedule.stepCount + ' 项' : '—');
+
+    // 操作按钮
+    const acts = [];
+    if (d.preview && !d.preview.confirmed) {
+      acts.push(`<button class="sm" onclick="confirmPreviewFor('${d.code}');closeDetail()">确认预选</button>`);
+    }
+    if (d.preview && d.preview.confirmed && d.state !== 'confirmed') {
+      acts.push(`<button class="sm" onclick="confirmPackageFor('${d.code}');closeDetail()">确认行程</button>`);
+    }
+    if (d.vipRequest && d.vipRequest.status === 'pending') {
+      acts.push(`<button class="sm" onclick="approveVip('${d.code}')">通过会员认证</button>`);
+      acts.push(`<button class="danger sm" onclick="rejectVip('${d.code}')">驳回申请</button>`);
+    }
+    if (acts.length) {
+      html += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)">${acts.join('')}</div>`;
+    }
+
+    body.innerHTML = html;
+  } catch (e) {
+    body.innerHTML = `<span style="color:#f06a6a">${escapeHtml(e.message)}</span>`;
+  }
+}
+
+function closeDetail() {
+  document.getElementById('detailModal').classList.add('hidden');
+}
+
+async function approveVip(code) {
+  if (!confirm(`通过 ${code} 的会员认证？`)) return;
+  try {
+    const r = await api('/admin/api/vip/approve', { method: 'POST', body: JSON.stringify({ code }) });
+    toast(r.message || '已通过');
+    closeDetail();
+    loadList();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function rejectVip(code) {
+  if (!confirm(`驳回 ${code} 的会员申请？`)) return;
+  try {
+    const r = await api('/admin/api/vip/reject', { method: 'POST', body: JSON.stringify({ code }) });
+    toast(r.message || '已驳回');
+    closeDetail();
+    loadList();
+  } catch (e) { toast(e.message, true); }
+}
+// ---------- 商品橱窗 ----------
+
+function prodTemplate(p, i) {
+  return `
+  <div class="step-card">
+    <div class="step-head">
+      <span>商品 ${i + 1}</span>
+      <button class="danger sm" onclick="removeProduct(this)">删除</button>
+    </div>
+    <div class="grid3">
+      <div class="field">
+        <label>ID</label>
+        <input class="pr-id" style="width:100%" value="${escapeHtml(p.id || ('p' + (i + 1)))}">
+      </div>
+      <div class="field">
+        <label>名称</label>
+        <input class="pr-name" style="width:100%" value="${escapeHtml(p.name || '')}" placeholder="Champagne Flight">
+      </div>
+      <div class="field">
+        <label>单价</label>
+        <input class="pr-price" style="width:100%" value="${escapeHtml(p.price || '')}" placeholder="$1,880">
+      </div>
+    </div>
+    <div class="field">
+      <label>产品介绍</label>
+      <textarea class="pr-desc" style="min-height:62px" placeholder="一句话说明这个商品...">${escapeHtml(p.desc || '')}</textarea>
+    </div>
+    <div class="field">
+      <label>图片 URL（留空显示占位）</label>
+      <input class="pr-image" style="width:100%" value="${escapeHtml(p.image || '')}" placeholder="https://...">
+    </div>
+    <div class="field" style="margin-bottom:0">
+      <label style="display:flex;align-items:center;gap:8px;letter-spacing:0;font-size:13px;color:#b9b2c7">
+        <input type="checkbox" class="pr-active" ${p.active === false ? '' : 'checked'} style="width:auto">
+        上架（用户可见）
+      </label>
+    </div>
+  </div>`;
+}
+
+function addProduct() {
+  const box = document.getElementById('prodBox');
+  box.insertAdjacentHTML('beforeend', prodTemplate({}, box.children.length));
+}
+
+function removeProduct(btn) {
+  btn.closest('.step-card').remove();
+  [...document.getElementById('prodBox').children].forEach((el, i) => {
+    el.querySelector('.step-head span').textContent = `商品 ${i + 1}`;
+  });
+}
+
+function collectProducts() {
+  return [...document.getElementById('prodBox').children].map((el, i) => ({
+    id: el.querySelector('.pr-id').value.trim() || ('p' + (i + 1)),
+    name: el.querySelector('.pr-name').value.trim(),
+    price: el.querySelector('.pr-price').value.trim(),
+    desc: el.querySelector('.pr-desc').value.trim(),
+    image: el.querySelector('.pr-image').value.trim(),
+    active: el.querySelector('.pr-active').checked
+  })).filter(p => p.name);
+}
+
+async function openProducts() {
+  try {
+    const data = await api('/admin/api/products');
+    const box = document.getElementById('prodBox');
+    const list = (data.products && data.products.length) ? data.products : [{}];
+    box.innerHTML = list.map((p, i) => prodTemplate(p, i)).join('');
+    document.getElementById('productsModal').classList.remove('hidden');
+  } catch (e) { toast(e.message, true); }
+}
+
+function closeProducts() {
+  document.getElementById('productsModal').classList.add('hidden');
+}
+
+async function saveProducts() {
+  const products = collectProducts();
+  try {
+    const r = await api('/admin/api/products', {
+      method: 'POST',
+      body: JSON.stringify({ products })
+    });
+    toast(r.message || '已保存');
+    document.getElementById('prodBox').innerHTML =
+      (r.products && r.products.length ? r.products : [{}]).map((p, i) => prodTemplate(p, i)).join('');
+  } catch (e) { toast(e.message, true); }
+}
+// ---------- 预选行程 / 套餐 ----------
+
+let pvCode = null;
+
+function pkgTemplate(pkg, i) {
+  const items = (pkg.items || []).map(it => itemTemplate(it)).join('');
+  return `
+  <div class="step-card">
+    <div class="step-head">
+      <span>套餐 ${i + 1}</span>
+      <button class="danger sm" onclick="removePkg(this)">删除</button>
+    </div>
+    <div class="grid3">
+      <div class="field">
+        <label>ID（英文，唯一）</label>
+        <input class="p-id" style="width:100%" value="${escapeHtml(pkg.id || ('pkg-' + (i + 1)))}">
+      </div>
+      <div class="field">
+        <label>名称</label>
+        <input class="p-name" style="width:100%" value="${escapeHtml(pkg.name || '')}" placeholder="Essential">
+      </div>
+      <div class="field">
+        <label>报价</label>
+        <input class="p-price" style="width:100%" value="${escapeHtml(pkg.price || '')}" placeholder="$3,880">
+      </div>
+    </div>
+    <div class="field">
+      <label>说明（可选）</label>
+      <input class="p-note" style="width:100%" value="${escapeHtml(pkg.note || '')}" placeholder="含双人晚餐与接送">
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 10px">
+      <label style="font-size:11.5px;letter-spacing:1.4px;color:#6d6580">报价明细</label>
+      <button class="ghost sm" onclick="addItem(this)">+ 明细</button>
+    </div>
+    <div class="items-box">${items}</div>
+  </div>`;
+}
+
+function itemTemplate(it) {
+  return `<div class="row item-row" style="margin-bottom:8px">
+    <input class="i-label" placeholder="项目" style="flex:1" value="${escapeHtml(it.label || '')}">
+    <input class="i-amount" placeholder="金额" style="width:120px" value="${escapeHtml(it.amount || '')}">
+    <button class="danger sm" onclick="this.closest('.item-row').remove()">×</button>
+  </div>`;
+}
+
+function addItem(btn) {
+  btn.closest('.step-card').querySelector('.items-box').insertAdjacentHTML('beforeend', itemTemplate({}));
+}
+
+function addPkg() {
+  const box = document.getElementById('pkgBox');
+  box.insertAdjacentHTML('beforeend', pkgTemplate({}, box.children.length));
+}
+
+function removePkg(btn) {
+  btn.closest('.step-card').remove();
+  [...document.getElementById('pkgBox').children].forEach((el, i) => {
+    el.querySelector('.step-head span').textContent = `套餐 ${i + 1}`;
+  });
+}
+
+function collectPackages() {
+  return [...document.getElementById('pkgBox').children].map((el, i) => ({
+    id: el.querySelector('.p-id').value.trim() || ('pkg-' + (i + 1)),
+    name: el.querySelector('.p-name').value.trim(),
+    price: el.querySelector('.p-price').value.trim(),
+    note: el.querySelector('.p-note').value.trim(),
+    items: [...el.querySelectorAll('.item-row')].map(r => ({
+      label: r.querySelector('.i-label').value.trim(),
+      amount: r.querySelector('.i-amount').value.trim()
+    })).filter(x => x.label || x.amount)
+  })).filter(p => p.name || p.price);
+}
+
+async function openPreview(code) {
+  pvCode = code;
+  document.getElementById('pvCode').textContent = code;
+  try {
+    const data = await api('/admin/api/preview/' + encodeURIComponent(code));
+    const pv = data.preview || {};
+    document.getElementById('pvTitle').value = pv.title || '';
+    document.getElementById('pvSubtitle').value = pv.subtitle || '';
+    document.getElementById('pvBody').value = pv.body || '';
+    document.getElementById('pvImage').value = pv.image || '';
+    const box = document.getElementById('pkgBox');
+    const list = (pv.packages && pv.packages.length) ? pv.packages : [{}];
+    box.innerHTML = list.map((p, i) => pkgTemplate(p, i)).join('');
+
+    const lines = [
+      '服务：' + (data.serviceType === 'vip' ? '贵宾' : data.serviceType === 'concierge' ? '礼宾' : '未选择'),
+      '当前阶段：' + (data.phase || '—'),
+      pv.version ? ('已上传版本：v' + pv.version + (pv.confirmed ? '（已确认，用户可查看）' : '（未确认，用户无法查看）')) : '还没有上传过预选行程',
+      '用户已查看版本：v' + (data.previewViewedVersion || 0),
+      '用户已选套餐：' + (data.selectedPackage || '未选择')
+    ];
+    if (pv.version && !pv.confirmed) {
+      lines.push('<button class="ghost sm" style="margin-top:8px" onclick="confirmPreview()">确认当前版本（v' + pv.version + '）</button>');
+    }
+    if (data.selectedPackage) {
+      lines.push('<button class="sm" style="margin-top:8px" onclick="confirmPackage()">确认套餐并放行行程</button>');
+    }
+    document.getElementById('pvStatus').innerHTML = lines.join('<br>');
+
+    document.getElementById('previewModal').classList.remove('hidden');
+  } catch (e) { toast(e.message, true); }
+}
+
+function closePreview() {
+  document.getElementById('previewModal').classList.add('hidden');
+  pvCode = null;
+}
+
+/** 上传一版预选行程；alsoConfirm=true 时同时确认，用户即可查看 */
+async function savePreview(alsoConfirm) {
+  if (!pvCode) { toast('请先从列表点「预选行程」', true); return; }
+
+  const packages = collectPackages();
+  if (!packages.length) {
+    if (!confirm('还没有填写套餐。\n未填套餐时用户看不到报价，也无法选择。仍要上传吗？')) return;
+  }
+
+  const title = document.getElementById('pvTitle').value.trim();
+  if (!title) { toast('请填写标题', true); return; }
+
+  if (!confirm(alsoConfirm
+    ? '上传并确认？用户刷新后即可查看这一版。'
+    : '仅上传（暂不确认）？用户刷新后会看到「准备中」，直到你确认。')) return;
+
+  try {
+    const r = await api('/admin/api/preview', {
+      method: 'POST',
+      body: JSON.stringify({
+        code: pvCode,
+        title,
+        subtitle: document.getElementById('pvSubtitle').value.trim(),
+        body: document.getElementById('pvBody').value.trim(),
+        image: document.getElementById('pvImage').value.trim(),
+        packages
+      })
+    });
+    const version = r.preview?.version;
+
+    if (alsoConfirm) {
+      await api('/admin/api/preview/confirm', { method: 'POST', body: JSON.stringify({ code: pvCode }) });
+      toast('已上传并确认 v' + version + '，用户刷新后可查看');
+    } else {
+      toast('已上传 v' + version + '，尚未确认');
+    }
+
+    loadList();
+    openPreview(pvCode);
+  } catch (e) { toast(e.message, true); }
+}
+
+/** 单独确认当前版本（已上传但未确认时用） */
+async function confirmPreview() {
+  if (!pvCode) return;
+  if (!confirm('确认当前版本？确认后用户才能点击「查看」。')) return;
+  try {
+    const r = await api('/admin/api/preview/confirm', { method: 'POST', body: JSON.stringify({ code: pvCode }) });
+    toast(r.message || '已确认');
+    loadList();
+    openPreview(pvCode);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function confirmPackage() {
+  if (!pvCode) return;
+  if (!confirm('确认用户选择的套餐？确认后 App 进入行程页。')) return;
+  try {
+    const r = await api('/admin/api/package/confirm', { method: 'POST', body: JSON.stringify({ code: pvCode }) });
+    toast(r.message || '已确认');
+    closePreview();
+    loadList();
+  } catch (e) { toast(e.message, true); }
+}
+// ---------- 行程编辑 ----------
+
+function stepTemplate(step, i) {
+  return `
+  <div class="step-card" data-idx="${i}">
+    <div class="step-head">
+      <span>第 ${i + 1} 页</span>
+      <button class="danger sm" onclick="removeStep(this)">删除</button>
+    </div>
+    <div class="grid3">
+      <div class="field">
+        <label>标题</label>
+        <input class="s-title" style="width:100%" value="${escapeHtml(step.title)}" placeholder="餐厅安排">
+      </div>
+      <div class="field">
+        <label>英文副标题</label>
+        <input class="s-subtitle" style="width:100%" value="${escapeHtml(step.subtitle)}" placeholder="RESTAURANT">
+      </div>
+      <div class="field">
+        <label>时间</label>
+        <input class="s-time" style="width:100%" value="${escapeHtml(step.time)}" placeholder="18:30">
+      </div>
+    </div>
+    <div class="field">
+      <label>地点</label>
+      <input class="s-location" style="width:100%" value="${escapeHtml(step.location)}" placeholder="外滩 · 顶层包间">
+    </div>
+    <div class="field">
+      <label>图片 URL（可选，留空显示占位图）</label>
+      <input class="s-image" style="width:100%" value="${escapeHtml(step.image)}" placeholder="https://...">
+    </div>
+    <div class="field" style="margin-bottom:0">
+      <label>内容正文</label>
+      <textarea class="s-body" placeholder="这一段写清楚安排细节...">${escapeHtml(step.body)}</textarea>
+    </div>
+  </div>`;
+}
+
+async function openEdit(code) {
+  editingCode = code;
+  document.getElementById('editCode').textContent = code;
+  try {
+    const data = await api('/admin/api/schedule/' + encodeURIComponent(code));
+    const sch = data.schedule || { title: '', subtitle: '', steps: [] };
+    document.getElementById('schTitle').value = sch.title || '';
+    document.getElementById('schSubtitle').value = sch.subtitle || '';
+    document.getElementById('schStartAt').value = toLocalInput(sch.startAt);
+    const box = document.getElementById('stepsBox');
+    box.innerHTML = (sch.steps || []).map((s, i) => stepTemplate(s, i)).join('');
+    document.getElementById('editModal').classList.remove('hidden');
+  } catch (e) { toast(e.message, true); }
+}
+
+function closeEdit() {
+  document.getElementById('editModal').classList.add('hidden');
+  editingCode = null;
+}
+
+function addStep() {
+  const box = document.getElementById('stepsBox');
+  const i = box.children.length;
+  const blank = { title: '', subtitle: '', time: '', location: '', image: '', body: '' };
+  box.insertAdjacentHTML('beforeend', stepTemplate(blank, i));
+}
+
+/** ISO 时间 → datetime-local 输入框格式（本地时区） */
+function toLocalInput(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function removeStep(btn) {
+  btn.closest('.step-card').remove();
+  renumber();
+}
+
+function renumber() {
+  [...document.getElementById('stepsBox').children].forEach((el, i) => {
+    el.querySelector('.step-head span').textContent = `第 ${i + 1} 页`;
+  });
+}
+
+async function saveSchedule() {
+  if (!editingCode) return;
+  const steps = [...document.getElementById('stepsBox').children].map((el, i) => ({
+    id: 'step-' + (i + 1),
+    title: el.querySelector('.s-title').value.trim(),
+    subtitle: el.querySelector('.s-subtitle').value.trim(),
+    time: el.querySelector('.s-time').value.trim(),
+    location: el.querySelector('.s-location').value.trim(),
+    image: el.querySelector('.s-image').value.trim(),
+    body: el.querySelector('.s-body').value.trim()
+  })).filter(s => s.title || s.body);
+
+  if (!steps.length) { toast('至少填写一项行程内容', true); return; }
+
+  try {
+    const startRaw = document.getElementById('schStartAt').value;
+    await api('/admin/api/schedule', {
+      method: 'POST',
+      body: JSON.stringify({
+        code: editingCode,
+        title: document.getElementById('schTitle').value.trim(),
+        subtitle: document.getElementById('schSubtitle').value.trim(),
+        startAt: startRaw ? new Date(startRaw).toISOString() : null,
+        steps
+      })
+    });
+    toast('行程已保存');
+    closeEdit();
+    loadList();
+  } catch (e) { toast(e.message, true); }
+}
+
+// 启动：检查是否已登录
+(async function boot() {
+  try {
+    await api('/admin/api/list');
+    showMain();
+  } catch (e) {
+    showLogin();
+  }
+})();
+</script>
+</body>
+</html>
